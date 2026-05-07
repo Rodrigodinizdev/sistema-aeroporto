@@ -15,6 +15,8 @@ while (true)
     Console.WriteLine("3 - Menu Voo");
     Console.WriteLine("4 - Menu Embarque");
     Console.WriteLine("5 - Ranking ocupação por Voo");
+    Console.WriteLine("6 - Histórico voo por passageiro");
+    Console.WriteLine("7 - Filtrar passageiros por classe");
     Console.WriteLine("0 - Sair");
 
     Console.Write("Escolha a opção: ");
@@ -40,6 +42,14 @@ while (true)
 
         case "5":
             RankingPorVoo();
+            break;
+        
+        case "6":
+            HistoricoVoosPorPassageiro();
+            break;
+        
+        case "7":
+            FiltrarPassageirosPorClasseNoVoo();
             break;
 
         case "0":
@@ -221,7 +231,10 @@ void ExcluirPassageiro()
     var passageiro = passageiros.FirstOrDefault(p => p.CPF == cpf);
 
     if (passageiro == null)
+    {
         Console.WriteLine("Passageiro não encontrado");
+        return;  
+    }
 
     passageiros.Remove(passageiro);
     Console.WriteLine($"{passageiro.NomeCompleto} removido com sucesso");
@@ -784,6 +797,14 @@ void CadastrarEmbarque()
         return;
     }
 
+    var jaEmbarcado = embarques.FirstOrDefault(e => e.Passageiro.CPF == cpfPassageiro);
+
+    if(jaEmbarcado != null)
+    {
+        Console.WriteLine("Passageiro já embarcou");
+        return;
+    }
+
     voos.ForEach(v => Console.WriteLine(v));
 
     Console.WriteLine("Digite o Código do voo: ");
@@ -834,7 +855,7 @@ void CadastrarEmbarque()
         poltrona = Console.ReadLine();
     }
 
-    var validarPoltrona = embarques.FirstOrDefault(e => e.Poltrona == poltrona);
+    var validarPoltrona = embarques.FirstOrDefault(e => e.Poltrona == poltrona && e.Voo.CodigoVoo == codigoVoo);
 
     if (validarPoltrona != null)
     {
@@ -1017,14 +1038,7 @@ void RankingPorVoo()
         Console.WriteLine("Voo não encontrado");
         return;
     }
-    var vooExiste = embarques.FirstOrDefault(e => e.Voo.CodigoVoo == codigo);
-
-    if (vooExiste == null)
-    {
-        Console.WriteLine("Voo não encontrado.");
-        return;
-    }
-
+ 
     var ranking = embarques
         .Where(e => e.Voo.CodigoVoo == codigo)
         .GroupBy(g => g.Classe)
@@ -1043,5 +1057,123 @@ void RankingPorVoo()
     foreach (var grupo in ranking)
     {
         Console.WriteLine($"{grupo.Classe} | {grupo.Total} Passageiros");
+    }
+}
+
+void HistoricoVoosPorPassageiro()
+{
+    if (passageiros.Count == 0)
+    {
+        Console.WriteLine("Nenhum passageiro cadastrado.");
+        return;
+    }
+
+    passageiros.ForEach(p => Console.WriteLine(p));
+
+    Console.Write("Digite o CPF do passageiro: ");
+    string cpf = Console.ReadLine();
+
+    var passageiro = passageiros.FirstOrDefault(p => p.CPF == cpf);
+
+    if (passageiro == null)
+    {
+        Console.WriteLine("Passageiro não encontrado.");
+        return;
+    }
+
+    var historico = embarques
+        .Where(e => e.Passageiro.CPF == cpf)
+        .OrderBy(e => e.Voo.DataHoraPartida)
+        .ToList();
+
+    if (historico.Count == 0)
+    {
+        Console.WriteLine($"Nenhum embarque registrado para {passageiro.NomeCompleto}.");
+        return;
+    }
+
+    Console.WriteLine($"\n===== HISTÓRICO DE VOOS: {passageiro.NomeCompleto} =====");
+
+    foreach (var embarque in historico)
+    {
+        Console.WriteLine(
+            $"Voo: {embarque.Voo.CodigoVoo} | " +
+            $"Destino: {embarque.Voo.AeroportoDestino} | " +
+            $"Partida: {embarque.Voo.DataHoraPartida:dd/MM/yyyy HH:mm} | " +
+            $"Classe: {embarque.Classe} | " +
+            $"Status: {embarque.Voo.Status}"
+        );
+    }
+}
+
+void FiltrarPassageirosPorClasseNoVoo()
+{
+    if (voos.Count == 0)
+    {
+        Console.WriteLine("Nenhum voo cadastrado.");
+        return;
+    }
+
+    voos.ForEach(v => Console.WriteLine(v));
+
+    Console.Write("Digite o código do voo: ");
+    string codigo = Console.ReadLine();
+
+    var voo = voos.FirstOrDefault(v => v.CodigoVoo == codigo);
+
+    if (voo == null)
+    {
+        Console.WriteLine("Voo não encontrado.");
+        return;
+    }
+
+    ClasseVooEnum classeFiltro;
+    while (true)
+    {
+        Console.WriteLine("=== ESCOLHA A CLASSE ===");
+        Console.WriteLine("1 - Econômica");
+        Console.WriteLine("2 - Executiva");
+        Console.WriteLine("3 - Primeira Classe");
+
+        Console.Write("Escolha uma classe: ");
+        if (!int.TryParse(Console.ReadLine(), out int classeEscolhida))
+        {
+            Console.WriteLine("Opção inválida");
+            continue;
+        }
+
+        switch (classeEscolhida)
+        {
+            case 1: classeFiltro = ClasseVooEnum.Economica; break;
+            case 2: classeFiltro = ClasseVooEnum.Executiva; break;
+            case 3: classeFiltro = ClasseVooEnum.PrimeiraClasse; break;
+            default:
+                Console.WriteLine("Opção inválida");
+                continue;
+        }
+
+        break;
+    }
+
+    var passageirosDaClasse = embarques
+        .Where(e => e.Voo.CodigoVoo == codigo && e.Classe == classeFiltro)
+        .OrderBy(e => e.Passageiro.NomeCompleto)
+        .ToList();
+
+    if (passageirosDaClasse.Count == 0)
+    {
+        Console.WriteLine($"Nenhum passageiro na classe {classeFiltro} para o voo {codigo}.");
+        return;
+    }
+
+    Console.WriteLine($"\n===== PASSAGEIROS - VOO {codigo} | CLASSE: {classeFiltro} =====");
+
+    foreach (var embarque in passageirosDaClasse)
+    {
+        Console.WriteLine(
+            $"Nome: {embarque.Passageiro.NomeCompleto} | " +
+            $"Passaporte: {embarque.Passageiro.NumeroPassaporte} | " +
+            $"Poltrona: {embarque.Poltrona}"
+        );
     }
 }
